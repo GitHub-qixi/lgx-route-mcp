@@ -43,6 +43,8 @@ func TestMCP(t *testing.T) {
 		bad      bool
 	}{
 		{"search_places", map[string]any{"query": "南站"}, `"id":"station"`, false},
+		{"search_places", map[string]any{"query": "公园"}, `"id":"willow"`, false},
+		{"search_places", map[string]any{"query": "公园"}, `"id":"park"`, false},
 		{"plan_route", map[string]any{"from": "station", "to": "museum", "stepFree": true}, `"meters":1440`, false},
 		{"plan_route", map[string]any{"from": "station", "to": "deck", "stepFree": true}, `"found":false`, false},
 		{"plan_route", map[string]any{"from": "station", "to": "oops"}, "", true},
@@ -67,6 +69,8 @@ func TestCLI(t *testing.T) {
 		args []string
 		want string
 	}{
+		{[]string{"-version"}, version},
+		{[]string{"-version", "-dump"}, ""},
 		{[]string{"-dump"}, `"id":"qichuan-v1"`},
 		{[]string{"-search", "大学"}, `"id":"campus"`},
 		{[]string{"-network", "routing/qichuan.json", "-from", "station", "-to", "museum", "-closed", "sun-bridge,stone-bridge"}, `"meters":1465`},

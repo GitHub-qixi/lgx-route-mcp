@@ -23,7 +23,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 type searchInput struct {
 	Query string `json:"query" jsonschema:"Place ID, name or alias. Use an empty string to list all places."`
@@ -65,6 +65,7 @@ func load(path string) (*routing.Graph, error) {
 
 func run(ctx context.Context, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("lgx-route-mcp", flag.ContinueOnError)
+	showVersion := flags.Bool("version", false, "print the MCP server version")
 	file := flags.String("network", "", "load a custom walking network from JSON")
 	dump := flags.Bool("dump", false, "print the network as JSON")
 	search := flags.String("search", "", "match a place name or alias")
@@ -79,6 +80,13 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	}
 	if flags.NArg() != 0 {
 		return fmt.Errorf("unexpected argument %q", flags.Arg(0))
+	}
+	if *showVersion {
+		if flags.NFlag() != 1 {
+			return errors.New("use -version by itself")
+		}
+		_, err := fmt.Fprintln(out, version)
+		return err
 	}
 	g, err := load(*file)
 	if err != nil {

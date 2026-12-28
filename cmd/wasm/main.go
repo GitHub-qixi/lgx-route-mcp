@@ -12,11 +12,16 @@ import (
 	"github.com/GitHub-qixi/lgx-route-mcp/routing"
 )
 
-func main() {
-	g, err := routing.Demo()
-	if err != nil {
-		panic(err)
-	}
+// bind registers the same two operations used by MCP. The worker owns both
+// functions for its lifetime. Tests can release them without trapping main.
+func bind(g *routing.Graph) func() {
+	search := js.FuncOf(func(_ js.Value, args []js.Value) any {
+		if len(args) != 1 || args[0].Type() != js.TypeString {
+			return `{"error":"expected a place name"}`
+		}
+		data, _ := json.Marshal(g.Search(args[0].String()))
+		return string(data)
+	})
 	plan := js.FuncOf(func(_ js.Value, args []js.Value) any {
 		var req routing.Request
 		if len(args) != 1 || json.Unmarshal([]byte(args[0].String()), &req) != nil {
@@ -30,6 +35,21 @@ func main() {
 		data, _ := json.Marshal(route)
 		return string(data)
 	})
+	js.Global().Set("lgxSearch", search)
 	js.Global().Set("lgxPlan", plan)
+	return func() {
+		js.Global().Delete("lgxSearch")
+		js.Global().Delete("lgxPlan")
+		search.Release()
+		plan.Release()
+	}
+}
+
+func main() {
+	g, err := routing.Demo()
+	if err != nil {
+		panic(err)
+	}
+	bind(g)
 	select {}
 }

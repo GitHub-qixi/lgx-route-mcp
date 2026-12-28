@@ -30,7 +30,8 @@ go run . -from station -to museum -step-free -closed sun-bridge
 也可以直接安装。确保 Go 的可执行目录在 PATH 中。
 
 ```sh
-go install github.com/GitHub-qixi/lgx-route-mcp@v0.1.0
+go install github.com/GitHub-qixi/lgx-route-mcp@v0.2.0
+lgx-route-mcp -version
 lgx-route-mcp -dump
 ```
 
@@ -82,7 +83,13 @@ go vet ./...
 go test -bench=Plan ./routing
 ```
 
-[浏览器入口](cmd/wasm/main.go)只引入算路核心。构建时将 `GOOS` 设为 `js`、`GOARCH` 设为 `wasm`，执行 `go build -o router.wasm ./cmd/wasm`。配套的 [TypeScript 应用](https://github.com/GitHub-qixi/lgx-route-studio)会自动完成这一步。
+[浏览器入口](cmd/wasm/main.go)只引入算路核心。`lgxSearch("公园")` 返回含两个候选地点的 JSON 字符串。确认地点后，`lgxPlan` 接收序列化的路线请求。两个函数都复用 MCP 工具使用的路网和算法，浏览器无需启动 Go 进程。
+
+构建时将 `GOOS` 设为 `js`、`GOARCH` 设为 `wasm`，执行 `go build -o router.wasm ./cmd/wasm`。配套的 [TypeScript 应用](https://github.com/GitHub-qixi/lgx-route-studio)会自动完成这一步。安装 Node.js 后，可在 Bash 中运行以下命令，单独验证两个 WebAssembly 导出函数。
+
+```sh
+GOOS=js GOARCH=wasm go test -exec="node test-runner.cjs" ./cmd/wasm
+```
 
 ## 来源与许可
 
