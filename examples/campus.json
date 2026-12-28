@@ -1,0 +1,14 @@
+{
+  "id": "campus-v1",
+  "name": "校园",
+  "places": [
+    {"id": "gate", "name": "校门", "x": 0, "y": 0},
+    {"id": "cafe", "name": "咖啡馆", "x": 30, "y": 25},
+    {"id": "lab", "name": "实验室", "x": 60, "y": 0}
+  ],
+  "edges": [
+    {"id": "stairs", "name": "阶梯", "from": "gate", "to": "lab", "meters": 65, "stairs": 16},
+    {"id": "ramp", "name": "坡道", "from": "gate", "to": "cafe", "meters": 40, "stairs": 0},
+    {"id": "hall", "name": "连廊", "from": "cafe", "to": "lab", "meters": 42, "stairs": 0}
+  ]
+}

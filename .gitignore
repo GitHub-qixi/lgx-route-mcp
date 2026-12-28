@@ -1,0 +1,6 @@
+/bin/
+/lgx-route-mcp
+*.exe
+*.wasm
+*.out
+.DS_Store
