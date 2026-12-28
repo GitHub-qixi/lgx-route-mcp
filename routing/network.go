@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 )
 
 //go:embed qichuan.json
@@ -48,11 +49,12 @@ type arc struct {
 	edge *Edge
 }
 
-// Graph is safe for concurrent queries. All per-request state lives in Plan.
+// Graph is read-only after loading. Plan and Search keep per-call state separate.
 type Graph struct {
 	network Network
 	next    map[string][]arc
 	edges   map[string]*Edge
+	index   func() placeIndex
 }
 
 var validID = regexp.MustCompile("^[a-z0-9][a-z0-9_-]{0,63}$")
@@ -82,7 +84,7 @@ func Load(r io.Reader) (*Graph, error) {
 	if !validID.MatchString(n.ID) || strings.TrimSpace(n.Name) == "" || len(n.Places) == 0 || len(n.Places) > 10000 {
 		return nil, errors.New("network needs an id, name and 1–10000 places")
 	}
-	g := &Graph{n, make(map[string][]arc, len(n.Places)), make(map[string]*Edge, len(n.Edges))}
+	g := &Graph{network: n, next: make(map[string][]arc, len(n.Places)), edges: make(map[string]*Edge, len(n.Edges))}
 	for _, p := range n.Places {
 		_, exists := g.next[p.ID]
 		if !validID.MatchString(p.ID) || strings.TrimSpace(p.Name) == "" || exists {
@@ -110,45 +112,10 @@ func Load(r io.Reader) (*Graph, error) {
 	for _, adj := range g.next {
 		slices.SortFunc(adj, func(a, b arc) int { return strings.Compare(a.edge.ID, b.edge.ID) })
 	}
+	// Loading a map solely to plan or dump it does not need a name index.
+	g.index = sync.OnceValue(g.buildIndex)
 	return g, nil
 }
 
 // JSON serializes a copy of the network, including diagram geometry.
 func (g *Graph) JSON() ([]byte, error) { return json.Marshal(g.network) }
-
-type Matches struct {
-	Network string  `json:"network"`
-	Places  []Place `json:"places"`
-}
-
-// Search prefers exact IDs, then exact names and aliases, then substring matches.
-func (g *Graph) Search(query string) Matches {
-	q := strings.ToLower(strings.TrimSpace(query))
-	out := Matches{g.network.ID, []Place{}}
-	best := 3
-	for _, p := range g.network.Places {
-		rank := 3
-		if p.ID == q {
-			rank = 0
-		}
-		for _, s := range append([]string{p.Name, p.ID}, p.Aliases...) {
-			s = strings.ToLower(s)
-			if s == q && q != "" {
-				rank = min(rank, 1)
-			}
-			if strings.Contains(s, q) {
-				rank = min(rank, 2)
-			}
-		}
-		if rank >= 3 || rank > best {
-			continue
-		}
-		if rank < best {
-			out.Places = out.Places[:0]
-			best = rank
-		}
-		p.Aliases = slices.Clone(p.Aliases)
-		out.Places = append(out.Places, p)
-	}
-	return out
-}

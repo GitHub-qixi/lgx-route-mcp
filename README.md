@@ -18,7 +18,14 @@
 
 ## 运行
 
-使用 Go 1.26 或更高版本，在仓库根目录执行以下命令。下载依赖后，查询不需要网络或模型密钥。
+**Windows x64** 可以直接解压[便携包](https://github.com/GitHub-qixi/lgx-route-mcp/releases/tag/v0.2.1)，在解压目录打开 PowerShell。程序未签名，发布页附有 SHA-256。第二条命令在校园示例中找到一条 82 米、没有台阶的路线。
+
+```powershell
+.\lgx-route-mcp.exe -version
+.\lgx-route-mcp.exe -network .\examples\campus.json -from gate -to lab -step-free
+```
+
+**从源码运行** 使用 Go 1.26 或更高版本，在仓库根目录执行以下命令。下载依赖后，查询不需要网络或模型密钥。
 
 ```sh
 go run . -search 南站
@@ -30,12 +37,19 @@ go run . -from station -to museum -step-free -closed sun-bridge
 也可以直接安装。确保 Go 的可执行目录在 PATH 中。
 
 ```sh
-go install github.com/GitHub-qixi/lgx-route-mcp@v0.2.0
+go install github.com/GitHub-qixi/lgx-route-mcp@v0.2.1
 lgx-route-mcp -version
 lgx-route-mcp -dump
 ```
 
 ## 连接 MCP 客户端
+
+已安装 [Python Agent](https://github.com/GitHub-qixi/lgx-route-agent/releases/tag/v0.3.0) 时，可以从解压目录运行下面的示例。`--choose willow` 指定柳堤公园，`--map-link` 生成一条可在地图上打开的路线链接。
+
+```powershell
+$env:LGX_ROUTE_MCP = (Resolve-Path .\lgx-route-mcp.exe).Path
+lgx-route-agent "从公园到美术馆，避开台阶" --choose willow --map-link
+```
 
 不带查询参数启动时，进程在标准输入输出上等待 MCP 请求。客户端若无法从 PATH 找到程序，可将 `command` 改成绝对路径。
 
@@ -75,12 +89,15 @@ go run . -network examples/campus.json -from gate -to lab -step-free
 
 [算路核心](routing/plan.go)用最小堆执行 Dijkstra。先排除封闭路段及禁止的台阶，再按距离和台阶数排序。同等代价使用固定的地点及边顺序。途经点把问题拆成两段，任何一段不可达就结束。查询状态不写回图，多个请求可共享同一份路网。
 
+[地名查找](docs/search.md)解释了为什么 `公园` 返回两个候选，而 `park` 只返回一个，也记录了 16 个和 10,000 个地点上建索引与复用索引的时间、内存分配及原始数据。
+
 [独立测试](routing/plan_test.go)用 Floyd–Warshall 对照 16 × 16 个起终点、8 种封桥组合和 2 种台阶策略，共 4,096 个场景。测试还逐段检查方向、距离、台阶总数和途经点。
 
 ```sh
 go test -cover ./...
 go vet ./...
 go test -bench=Plan ./routing
+go test -race -count=3 ./...  # 需要支持竞态检测的 C 编译器
 ```
 
 [浏览器入口](cmd/wasm/main.go)只引入算路核心。`lgxSearch("公园")` 返回含两个候选地点的 JSON 字符串。确认地点后，`lgxPlan` 接收序列化的路线请求。两个函数都复用 MCP 工具使用的路网和算法，浏览器无需启动 Go 进程。
