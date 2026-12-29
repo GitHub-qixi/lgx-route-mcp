@@ -1,43 +1,33 @@
 # lgx-route-mcp
 
-A local Go route planner exposed over MCP stdio, a CLI and WebAssembly. A staircase is a hard constraint when `stepFree` is enabled. If every possible path has stairs, the planner returns `found: false`.
+A Go walking router for MCP clients, terminals and browsers. Resolve names with `search_places`, then call `plan_route` with the selected IDs. Both tools are read-only.
 
-[Interactive map](https://github-qixi.github.io/lgx-route-studio/?lang=en) · [Python agent](https://github.com/GitHub-qixi/lgx-route-agent) · [中文](README.md)
+[Try the map](https://github-qixi.github.io/lgx-route-studio/?lang=en) · [Tool replay](https://github-qixi.github.io/lgx-route-studio/?lang=en#trace) · [Windows x64](https://github.com/GitHub-qixi/lgx-route-mcp/releases/latest) · [中文](README.md)
 
-## Try it
+## Close a bridge
 
-On **Windows x64**, download the [portable zip](https://github.com/GitHub-qixi/lgx-route-mcp/releases/tag/v0.2.1) and open PowerShell in the extracted folder. The executable is unsigned. Its release page lists the archive’s SHA-256. The second command returns a step-free campus route of 82 m.
-
-```powershell
-.\lgx-route-mcp.exe -version
-.\lgx-route-mcp.exe -network .\examples\campus.json -from gate -to lab -step-free
-```
-
-With Go 1.26+ and your Go binary directory on PATH, run the commands below.
+From this repository with Go 1.26+, run the first command for JSON. Add `-text` for the distance, step count and stops with local place names.
 
 ```sh
-go install github.com/GitHub-qixi/lgx-route-mcp@v0.2.1
-lgx-route-mcp -version
-lgx-route-mcp -search "south station"
-lgx-route-mcp -from station -to museum
-lgx-route-mcp -from station -to museum -step-free
-lgx-route-mcp -from station -to museum -step-free -closed sun-bridge
+go run . -from station -to museum -step-free
+go run . -from station -to museum -step-free -closed sun-bridge -text
 ```
 
-The shortest path is 1,140 m with 36 steps. The step-free path is 1,440 m, or 1,465 m with Sun Bridge closed. The city is fictional. Stairs are the only accessibility constraint in the dataset.
+Avoiding 36 steps changes the distance from 1,140 to 1,440 m. [Closing Sun Bridge](https://github-qixi.github.io/lgx-route-studio/?lang=en#from=station&to=museum&mode=free&closed=sun-bridge) adds another 25 m. The city is fictional and the planner only checks for steps.
 
-## MCP
+Windows users can unzip the [unsigned binary](https://github.com/GitHub-qixi/lgx-route-mcp/releases/latest) and replace `go run .` with `.\lgx-route-mcp.exe`. The release lists its SHA-256. To install from source, use `go install github.com/GitHub-qixi/lgx-route-mcp@v0.3.0`.
 
-With the [Python agent](https://github.com/GitHub-qixi/lgx-route-agent/releases/tag/v0.3.0) installed, choose Willow Park and open the resulting route on the map.
+## Run as an MCP server
 
-```powershell
-$env:LGX_ROUTE_MCP = (Resolve-Path .\lgx-route-mcp.exe).Path
-lgx-route-agent "Park to Museum, step-free" --choose willow --lang en --map-link
+Launch `lgx-route-mcp` without arguments to use stdio. Set `command` to an absolute path if needed.
+
+```json
+{ "mcpServers": { "qichuan": { "command": "lgx-route-mcp" } } }
 ```
 
-Launch `lgx-route-mcp` without arguments as a stdio server. Use `search_places` with `{"query":"art museum"}` to resolve an ID. The `plan_route` tool accepts `from` and `to` IDs, an optional `via` ID, `stepFree` and `closed` edge IDs. Unknown inputs are tool errors. A valid disconnected route has empty `stops` and `segments` arrays.
+The [Python agent](https://github.com/GitHub-qixi/lgx-route-agent/blob/main/README.en.md) asks for confirmation when a query returns multiple places. The planner accepts an optional `via` ID, `closed` segment IDs and `stepFree`. Invalid IDs are errors. A valid but unreachable walk returns `found: false` with empty stop and segment lists.
 
-Pass `-network examples/campus.json` for a [custom graph](examples/campus.json). Edge distances are explicit, independent of diagram coordinates. The solver minimizes distance, breaking ties by stair count. Edges are bidirectional unless `oneWay` is true.
+Use `-network examples/campus.json` for a [custom graph](examples/campus.json). Edge lengths are explicit. Edges are bidirectional unless `oneWay` is set. The solver minimizes distance, breaking ties by step count.
 
 ## Verify
 

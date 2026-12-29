@@ -23,7 +23,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const version = "0.2.1"
+const version = "0.3.0"
 
 type searchInput struct {
 	Query string `json:"query" jsonschema:"Place ID, name or alias. Use an empty string to list all places."`
@@ -69,6 +69,20 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	file := flags.String("network", "", "load a custom walking network from JSON")
 	dump := flags.Bool("dump", false, "print the network as JSON")
 	search := flags.String("search", "", "match a place name or alias")
+	text := flags.Bool("text", false, "show place IDs or a readable itinerary instead of JSON")
+	flags.Usage = func() {
+		fmt.Fprint(flags.Output(), `lgx-route-mcp — walking routes on a local network
+
+  lgx-route-mcp                                       MCP server (stdio)
+  lgx-route-mcp -search 公园 -text                     find place IDs
+  lgx-route-mcp -from station -to museum -step-free -text
+  lgx-route-mcp -network examples/campus.json -from gate -to lab
+
+Omit -text for JSON. The sample networks are fictional.
+
+`)
+		flags.PrintDefaults()
+	}
 	var req routing.Request
 	flags.StringVar(&req.From, "from", "", "origin place ID")
 	flags.StringVar(&req.To, "to", "", "destination place ID")
@@ -104,6 +118,9 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 	if (*dump && (lookup || plan)) || lookup && plan {
 		return errors.New("choose one of -dump, -search or route planning")
 	}
+	if *text && !lookup && !plan {
+		return errors.New("-text requires -search or a route with -from and -to")
+	}
 	enc := json.NewEncoder(out)
 	switch {
 	case *dump:
@@ -114,7 +131,12 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		_, err = fmt.Fprintln(out, string(b))
 		return err
 	case lookup:
-		return enc.Encode(g.Search(*search))
+		m := g.Search(*search)
+		if *text {
+			_, err = io.WriteString(out, placeText(m))
+			return err
+		}
+		return enc.Encode(m)
 	case plan:
 		if req.From == "" || req.To == "" {
 			return errors.New("route planning requires -from and -to")
@@ -124,6 +146,10 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 		}
 		r, err := g.Plan(ctx, req)
 		if err != nil {
+			return err
+		}
+		if *text {
+			_, err = io.WriteString(out, routeText(g, req, r))
 			return err
 		}
 		return enc.Encode(r)
